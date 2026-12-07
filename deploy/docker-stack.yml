@@ -1,0 +1,83 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: ECommerce
+    volumes:
+      - /mnt/gluster_data/mysql:/var/lib/mysql
+      - /mnt/gluster_data/init/E-Commerce-BD.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - ecommerce_overlay
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == worker
+      restart_policy:
+        condition: on-failure
+        delay: 10s
+
+  backend:
+    image: ${HARBOR_HOST:-harbor.local}/ecommerce/backend:1.0
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_USER: root
+      MYSQL_PASSWORD: rootpassword
+      MYSQL_DATABASE: ECommerce
+      JWT_SECRET: prod-jwt-secret-bdia-ecommerce
+      SECRET_KEY: prod-secret-key-bdia-ecommerce
+      CORS_ORIGINS: "*"
+    volumes:
+      - /mnt/gluster_data/uploads:/app/server/uploads
+    networks:
+      - ecommerce_overlay
+      - monitoring_overlay
+    deploy:
+      replicas: 2
+      placement:
+        constraints:
+          - node.role == worker
+        preferences:
+          - spread: node.id
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+
+  frontend:
+    image: ${HARBOR_HOST:-harbor.local}/ecommerce/frontend:1.0
+    ports:
+      - target: 80
+        published: 80
+        protocol: tcp
+        mode: ingress
+    networks:
+      - ecommerce_overlay
+    deploy:
+      replicas: 2
+      placement:
+        constraints:
+          - node.role == worker
+        preferences:
+          - spread: node.id
+      update_config:
+        parallelism: 1
+        delay: 10s
+        order: start-first
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+
+networks:
+  ecommerce_overlay:
+    driver: overlay
+    attachable: true
+  monitoring_overlay:
+    driver: overlay
+    external: true

@@ -82,3 +82,16 @@ logs/
 .tmp/
 .vercel
 .env*.local
+
+# Infrastructure Secrets & Certificates (Ne jamais pousser sur GitHub)
+*.key
+*.pem
+*.crt
+*.csr
+*.srl
+harbor.yml
+harbor-online-installer-*.tgz
+backups/
+BDIA_E_commerce/
+
+
