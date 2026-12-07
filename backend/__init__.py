@@ -106,5 +106,18 @@ def create_app(config_class=Config):
     def uploaded_file(filename):
         from flask import send_from_directory
         return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
+
+    # Endpoint de santé pour Docker Swarm / monitoring
+    @app.route('/api/health', methods=['GET'])
+    def health_check():
+        from flask import jsonify
+        return jsonify({'status': 'ok'}), 200
+
+    # Export des métriques applicatives pour Prometheus (/metrics)
+    try:
+        from prometheus_flask_exporter import PrometheusMetrics
+        PrometheusMetrics(app, group_by='endpoint')
+    except ImportError:
+        pass
     
     return app

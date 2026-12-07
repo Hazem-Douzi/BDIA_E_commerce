@@ -1,0 +1,23 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Empêche Python d'écrire des .pyc et force l'affichage direct des logs Docker
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+# Installation des dépendances Python
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copie du code backend
+COPY backend/ ./backend/
+COPY run.py create_admin_user.py ./
+
+# Création du dossier d'uploads (sera monté sur GlusterFS en Swarm)
+RUN mkdir -p /app/server/uploads
+
+EXPOSE 8080
+
+# Lancement avec Gunicorn (prêt pour la production et Docker Swarm)
+CMD ["gunicorn", "--bind", "0.0.0.0:8080", "--workers", "2", "--threads", "4", "--timeout", "120", "run:app"]

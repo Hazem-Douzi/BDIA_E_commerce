@@ -1,0 +1,65 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ecommerce_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: ECommerce
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./E-Commerce-BD.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-prootpassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - ecommerce_net
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    image: ecommerce-backend:1.0
+    container_name: ecommerce_backend
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_USER: root
+      MYSQL_PASSWORD: rootpassword
+      MYSQL_DATABASE: ECommerce
+      JWT_SECRET: change-me-in-production-jwt-secret
+      SECRET_KEY: change-me-in-production-secret-key
+      CORS_ORIGINS: "*"
+    volumes:
+      - uploads_data:/app/server/uploads
+    ports:
+      - "8080:8080"
+    networks:
+      - ecommerce_net
+
+  frontend:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    image: ecommerce-frontend:1.0
+    container_name: ecommerce_frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+    networks:
+      - ecommerce_net
+
+volumes:
+  mysql_data:
+  uploads_data:
+
+networks:
+  ecommerce_net:
+    driver: bridge
